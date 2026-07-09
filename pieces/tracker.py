@@ -19,6 +19,7 @@ import random
 import logging
 import socket
 from struct import unpack
+from urllib.parse import urlparse
 from urllib.parse import urlencode
 
 from . import bencoding
@@ -115,7 +116,6 @@ class Tracker:
     def __init__(self, torrent):
         self.torrent = torrent
         self.peer_id = _calculate_peer_id()
-        self.http_client = aiohttp.ClientSession()
 
     async def connect(self,
                       first: bool = None,
@@ -144,17 +144,24 @@ class Tracker:
             params['event'] = 'started'
 
         url = self.torrent.announce + '?' + urlencode(params)
+        scheme = urlparse(self.torrent.announce).scheme
+        if scheme not in ('http', 'https'):
+            raise ConnectionError(
+                'Unsupported tracker protocol: {}'.format(scheme))
+
         logging.info('Connecting to tracker at: ' + url)
 
-        async with self.http_client.get(url) as response:
-            if not response.status == 200:
-                raise ConnectionError('Unable to connect to tracker: status code {}'.format(response.status))
-            data = await response.read()
-            self.raise_for_error(data)
-            return TrackerResponse(bencoding.Decoder(data).decode())
+        async with aiohttp.ClientSession() as http_client:
+            response = await http_client.get(url)
+            async with response:
+                if not response.status == 200:
+                    raise ConnectionError('Unable to connect to tracker: status code {}'.format(response.status))
+                data = await response.read()
+                self.raise_for_error(data)
+                return TrackerResponse(bencoding.Decoder(data).decode())
 
     def close(self):
-        self.http_client.close()
+        pass
 
     def raise_for_error(self, tracker_response):
         """

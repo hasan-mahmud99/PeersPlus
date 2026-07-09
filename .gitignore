@@ -1,3 +1,9 @@
 .coverage
 .idea
 __pycache__
+.venv/
+downloads/
+*.pyc
+*.iso
+*.torrent
+*.part

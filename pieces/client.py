@@ -46,8 +46,9 @@ class TorrentClient:
     (or worse yet processes) we can create them all at once and they will
     be waiting until there is a peer to consume in the queue.
     """
-    def __init__(self, torrent):
+    def __init__(self, torrent, peers=None):
         self.tracker = Tracker(torrent)
+        self.direct_peers = peers or []
         # The list of potential peers is the work queue, consumed by the
         # PeerConnections
         self.available_peers = Queue()
@@ -89,7 +90,14 @@ class TorrentClient:
                 break
 
             current = time.time()
-            if (not previous) or (previous + interval < current):
+            if self.direct_peers and not previous:
+                previous = current
+                for peer in self.direct_peers:
+                    self.available_peers.put_nowait(peer)
+            elif self.direct_peers:
+                self._log_progress()
+                await asyncio.sleep(5)
+            elif (not previous) or (previous + interval < current):
                 response = await self.tracker.connect(
                     first=previous if previous else False,
                     uploaded=self.piece_manager.bytes_uploaded,
@@ -102,8 +110,17 @@ class TorrentClient:
                     for peer in response.peers:
                         self.available_peers.put_nowait(peer)
             else:
+                self._log_progress()
                 await asyncio.sleep(5)
         self.stop()
+
+    def _log_progress(self):
+        have = len(self.piece_manager.have_pieces)
+        total = self.piece_manager.total_pieces
+        pct = (have / total * 100) if total else 0
+        bytes_dl = self.piece_manager.bytes_downloaded
+        logging.info('PROGRESS: %d/%d pieces %.1f%% bytes=%d'
+                     % (have, total, pct, bytes_dl))
 
     def _empty_queue(self):
         while not self.available_peers.empty():

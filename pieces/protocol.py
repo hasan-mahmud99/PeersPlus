@@ -131,6 +131,7 @@ class PeerConnection:
                     elif type(message) is Unchoke:
                         if 'choked' in self.my_state:
                             self.my_state.remove('choked')
+                            logging.info('Unchoked by peer, downloading...')
                     elif type(message) is Have:
                         self.piece_manager.update_peer(self.remote_id,
                                                        message.index)
@@ -260,7 +261,7 @@ class PeerStreamIterator:
         self.reader = reader
         self.buffer = initial if initial else b''
 
-    async def __aiter__(self):
+    def __aiter__(self):
         return self
 
     async def __anext__(self):
@@ -316,9 +317,10 @@ class PeerStreamIterator:
             message_length = struct.unpack('>I', self.buffer[0:4])[0]
 
             if message_length == 0:
+                self.buffer = self.buffer[header_length:]
                 return KeepAlive()
 
-            if len(self.buffer) >= message_length:
+            if len(self.buffer) >= header_length + message_length:
                 message_id = struct.unpack('>b', self.buffer[4:5])[0]
 
                 def _consume():
@@ -509,11 +511,11 @@ class BitField(PeerMessage):
         Encodes this object instance to the raw bytes representing the entire
         message (ready to be transmitted).
         """
-        bits_length = len(self.bitfield)
-        return struct.pack('>Ib' + str(bits_length) + 's',
-                           1 + bits_length,
+        bitfield = self.bitfield.bytes
+        return struct.pack('>Ib' + str(len(bitfield)) + 's',
+                           1 + len(bitfield),
                            PeerMessage.BitField,
-                           self.bitfield)
+                           bitfield)
 
     @classmethod
     def decode(cls, data: bytes):
@@ -572,6 +574,9 @@ class Choke(PeerMessage):
     Message format:
         <len=0001><id=0>
     """
+    def encode(self) -> bytes:
+        return struct.pack('>Ib', 1, PeerMessage.Choke)
+
     def __str__(self):
         return 'Choke'
 
@@ -584,6 +589,9 @@ class Unchoke(PeerMessage):
     Message format:
         <len=0001><id=1>
     """
+    def encode(self) -> bytes:
+        return struct.pack('>Ib', 1, PeerMessage.Unchoke)
+
     def __str__(self):
         return 'Unchoke'
 

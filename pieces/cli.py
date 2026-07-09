@@ -24,6 +24,12 @@ from concurrent.futures import CancelledError
 
 from pieces.torrent import Torrent
 from pieces.client import TorrentClient
+from pieces.seeder import TorrentSeeder
+
+
+def _parse_peer(value):
+    host, port = value.rsplit(':', 1)
+    return host, int(port)
 
 
 def main():
@@ -32,13 +38,29 @@ def main():
                         help='the .torrent to download')
     parser.add_argument('-v', '--verbose', action='store_true',
                         help='enable verbose output')
+    parser.add_argument('--seed', action='store_true',
+                        help='seed a completed local file over LAN')
+    parser.add_argument('--file',
+                        help='completed file to seed')
+    parser.add_argument('--host', default='0.0.0.0',
+                        help='host/IP to bind when seeding')
+    parser.add_argument('--port', default=6889, type=int,
+                        help='TCP port to use')
+    parser.add_argument('--peer', action='append', default=[],
+                        help='direct peer for LAN download, e.g. 192.168.1.5:6889')
 
     args = parser.parse_args()
-    if args.verbose:
-        logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
 
     loop = asyncio.get_event_loop()
-    client = TorrentClient(Torrent(args.torrent))
+    torrent = Torrent(args.torrent)
+    if args.seed:
+        if not args.file:
+            parser.error('--seed requires --file')
+        client = TorrentSeeder(torrent, args.file, args.host, args.port)
+    else:
+        peers = [_parse_peer(peer) for peer in args.peer]
+        client = TorrentClient(torrent, peers=peers)
     task = loop.create_task(client.start())
 
     def signal_handler(*_):
