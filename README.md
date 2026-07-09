@@ -1,124 +1,162 @@
-# pieces
+# PeersPlus
 
-An experimental BitTorrent client implemented in Python 3 using asyncio.
+PeersPlus is a lightweight Python BitTorrent client built for learning, testing, and LAN peer-to-peer experiments.
 
-The client is not a practical BitTorrent client, it lacks too many
-features to really be useful. It was implemented for fun in order to
-learn more about BitTorrent as well as Python's asyncio library.
+It can download single-file torrents from HTTP/HTTPS trackers, show progress through a simple desktop UI, and run a minimal LAN seeder so another computer can download directly from it.
 
-See http://markuseliasson.se/article/bittorrent-in-python/ for a walkthrough
-on the BitTorrent protocol and how pieces works under the hood.
+This is not intended to replace a production torrent client. It is a practical protocol project for understanding tracker announces, peer handshakes, piece requests, piece verification, and simple peer serving.
 
-The client currently only support downloading of data, although adding
-the remaining features regarding seeding and multi-file should not be
-that hard.
+## Features
 
-Current features:
+- Single-file torrent downloading.
+- HTTP and HTTPS tracker announce support.
+- Direct LAN peer download mode.
+- Minimal LAN seeding mode for test purposes.
+- Tkinter desktop UI with progress bar, speed, pieces, peers, and logs.
+- CLI mode for scripted testing.
+- Python 3.12-compatible dependency setup.
 
-- [x] Download pieces (leeching)
-- [x] Contact tracker periodically
-- [ ] Seed (upload) pieces
-- [ ] Support multi-file torrents
-- [ ] Resume a download
+## Current Limitations
 
-Even though it's not practical at this point, feel free to learn from
-it, steal from it, improve it, laugh at it or just ignore it.
+- No UDP tracker support.
+- No multi-file torrent support.
+- No magnet link support.
+- No resume support for interrupted downloads.
+- LAN seeding does not announce to public trackers.
+- Seeding is intentionally minimal and meant for LAN testing, not public swarm use.
 
-Known issues:
+## Project Structure
 
-* Sometimes the client hangs at startup. It seems to relate to the
-  number of concurrent peer connections.
+```text
+PeersPlus/
+  peersplus.py              CLI entry point
+  pieces.py                 Compatibility CLI entry point
+  pieces_ui.py              Desktop UI launcher
+  run_ui.bat                Windows UI shortcut
+  requirements.txt          Python dependencies
+  USAGE_GUIDE.md            Detailed usage guide
+  debian-13.5.0-amd64-netinst.iso.torrent
+                            Test torrent file
+  pieces/
+    cli.py                  CLI argument handling
+    client.py               Downloader and piece manager
+    protocol.py             BitTorrent peer protocol messages
+    seeder.py               Minimal LAN seeder
+    torrent.py              Torrent metadata parser
+    tracker.py              HTTP/HTTPS tracker client
+    bencoding.py            Bencode encoder/decoder
+  tests/                    Unit tests
+```
 
+## Setup
 
-## Getting started
+Use Python 3.12 on Windows PowerShell:
 
-Install the needed dependencies and run the unit tests with:
+```powershell
+cd D:\Torrent\PeersPlus
+py -3.12 -m venv .venv
+& ".venv\Scripts\python.exe" -m pip install -r requirements.txt
+```
 
-    $ make init
-    $ make test
+Run tests:
 
-In order to download a torrent file, run this command:
+```powershell
+cd D:\Torrent\PeersPlus
+& ".venv\Scripts\python.exe" -m unittest
+```
 
-    $ python pieces.py -v tests/data/bootfloppy-utils.img.torrent
+Expected result:
 
-If everything goes well, your torrent should be downloaded and the
-program terminated. You can stop the client using `Ctrl + C`.
+```text
+Ran 53 tests
 
+OK
+```
 
-## Design considerations
+## Run The UI
 
-The purpose with implementing this client was to learn myself some
-`asyncio` (and other Python 3.5 features, such as _type hinting_)
-together with my old itch of implementing the BitTorrent protocol.
+Double-click:
 
-Thus, the code have been written to be as clear and simple as possible,
-not bothering about efficiency or performance. E.g. the pieces are all
-requested in order, not implementing a _rares first_ algorithm, and the
-pieces are all kept in memory until the entire torrent is downloaded.
+```text
+run_ui.bat
+```
 
+Or run from PowerShell:
 
-### Code walkthrough
+```powershell
+cd D:\Torrent\PeersPlus
+& ".venv\Scripts\python.exe" pieces_ui.py
+```
 
-The `pieces.client.TorrentClient` is the center piece, it:
+The UI supports three modes:
 
-* Connects to the tracker in order to receive the peers to connect to.
+- **Download from tracker**: downloads using the tracker inside the `.torrent` file.
+- **Download from LAN peer**: connects directly to another PeersPlus seeder by IP and port.
+- **Seed on LAN**: serves a completed file to another PeersPlus downloader on the same network.
 
-* Based on that result, creates a Queue of peers that can be connected
-  to.
+## Download From Tracker
 
-* Determine the order in which the pieces should be requested from the
-  remote peers.
+```powershell
+cd D:\Torrent\PeersPlus
+& ".venv\Scripts\python.exe" peersplus.py -v "debian-13.5.0-amd64-netinst.iso.torrent"
+```
 
-* Shuts down the client once the download is complete.
+The included Debian torrent is kept in the repository for testing.
 
+Downloaded files are written to the current working directory, or to the output folder selected in the UI.
 
-The strategy on which piece to request next and the assembly of
-retrieved pieces is implemented in the `pieces.client.PieceManager`. As
-previously stated, the strategy implemented is the simplest one
-possible.
+## LAN Seeding Test
 
-Notice, the file writing is synchronous something that could be
-improved.
+Use two computers on the same local network.
 
-The BitTorrent specifics is implemented in the `pieces.protocol` module
-where the `pieces.protocol.PeerConnection` sets up a connection to one
-of the remote peers retrieved from the tracker. This class handles the
-control flow of messages between the two peers.
+Computer A, the seeder:
 
-BitTorrent is a binary protocol, and all decoding of messages is
-implemented as a _async iterator_ under he name
-`pieces.protocol.PeerStreamIterator`. The async part is that this
-iterator will keep reading and parsing the raw data received from the
-socket until the connection is closed.
+```powershell
+cd D:\Torrent\PeersPlus
+& ".venv\Scripts\python.exe" peersplus.py -v --seed --file "D:\path\to\completed-file.iso" --host 0.0.0.0 --port 6889 "D:\path\to\file.torrent"
+```
 
-Each of BitTorrents messages is implemented as separate classes, each
-with a `encode` and a `decode` method. However, since this client
-currently does not support seeding - not all of the messages goes in
-both ways.
+Computer B, the downloader:
 
+```powershell
+mkdir D:\Torrent\lan-download
+cd D:\Torrent\lan-download
+& "D:\Torrent\PeersPlus\.venv\Scripts\python.exe" "D:\Torrent\PeersPlus\peersplus.py" -v --peer "COMPUTER_A_IP:6889" "D:\path\to\file.torrent"
+```
 
-## References
+Replace `COMPUTER_A_IP` with the LAN IP of the seeding computer, for example `192.168.1.10`.
 
-There is plenty of information on how to write a BitTorrent client
-available on the Internet. These two articles were the real enablers
-for my implementation:
+If Windows Firewall asks for permission, allow Python on private networks on the seeding computer.
 
-* http://www.kristenwidman.com/blog/33/how-to-write-a-bittorrent-client-part-1/
+## CLI Reference
 
-* https://wiki.theory.org/BitTorrentSpecification
+```powershell
+& ".venv\Scripts\python.exe" peersplus.py --help
+```
 
-Asyncio is fairly new and I have not seen that many articles about it,
-at least not where the code examples are a little bit more elaborate
-than having a few coroutines sleep. Out of the ones I read and can
-recommend these are on the top of my list:
+Common commands:
 
-* http://www.snarky.ca/how-the-heck-does-async-await-work-in-python-3-5
+```powershell
+# Tracker download
+& ".venv\Scripts\python.exe" peersplus.py -v "file.torrent"
 
-* http://www.pythonsandbarracudas.com/blog/2015/11/22/developing-a-computational-pipeline-using-the-asyncio-module-in-python-3
+# LAN seeding
+& ".venv\Scripts\python.exe" peersplus.py -v --seed --file "completed.iso" --host 0.0.0.0 --port 6889 "file.torrent"
 
-* http://dabeaz.com/coroutines/Coroutines.pdf
+# Direct LAN download
+& ".venv\Scripts\python.exe" peersplus.py -v --peer "192.168.1.10:6889" "file.torrent"
+```
 
+## Test Torrent
 
-# License
+The repository includes:
 
-The client is released under the Apache v2 license, see LICENCE.
+```text
+debian-13.5.0-amd64-netinst.iso.torrent
+```
+
+This is included only as a legal public test torrent. The ISO itself is not stored in the repository.
+
+## Notes
+
+PeersPlus is designed as a learning project. Use legal torrents only, and use the LAN seeding mode for controlled tests between your own machines.

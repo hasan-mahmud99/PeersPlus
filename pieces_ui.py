@@ -1,5 +1,5 @@
 #
-# pieces - Simple Tkinter UI launcher with progress bar and speed display
+# PeersPlus - Simple Tkinter UI launcher with progress and LAN seeding
 #
 
 import os
@@ -14,7 +14,7 @@ from tkinter import ttk, filedialog, scrolledtext, messagebox
 
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 PYTHON_EXE = os.path.join(REPO_DIR, ".venv", "Scripts", "python.exe")
-PIECES_PY = os.path.join(REPO_DIR, "pieces.py")
+PEERSPLUS_PY = os.path.join(REPO_DIR, "peersplus.py")
 
 PROGRESS_RE = re.compile(
     r'PROGRESS:\s*(\d+)/(\d+)\s+pieces\s+([\d.]+)%\s+bytes=(\d+)')
@@ -23,10 +23,10 @@ PIECE_RE = re.compile(
 PEER_RE = re.compile(r'Connection open to peer:')
 
 
-class PiecesUI:
+class PeersPlusUI:
     def __init__(self, root):
         self.root = root
-        self.root.title("Pieces - BitTorrent Downloader")
+        self.root.title("PeersPlus - BitTorrent Downloader")
         self.root.geometry("800x620")
         self.root.minsize(680, 520)
 
@@ -218,7 +218,7 @@ class PiecesUI:
         self.start_btn.config(state="disabled")
         self.stop_btn.config(state="normal")
 
-        cmd = [PYTHON_EXE, PIECES_PY, "-v"]
+        cmd = [PYTHON_EXE, PEERSPLUS_PY, "-v"]
         cwd = out_dir if mode != "seed" else REPO_DIR
         if mode == "seed":
             seed_file = self.seed_file.get().strip()
@@ -362,7 +362,7 @@ class PiecesUI:
 
 def main():
     root = tk.Tk()
-    PiecesUI(root)
+    PeersPlusUI(root)
     root.mainloop()
 
 

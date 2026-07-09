@@ -1,7 +1,5 @@
 #
-# pieces - An experimental BitTorrent client
-#
-# Copyright 2016 markus.eliasson@gmail.com
+# PeersPlus - BitTorrent learning client and LAN peer tester
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.

@@ -1,5 +1,5 @@
 #
-# pieces - Minimal LAN seeder for single-file torrents
+# PeersPlus - Minimal LAN seeder for single-file torrents
 #
 
 import asyncio
