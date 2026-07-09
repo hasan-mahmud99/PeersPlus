@@ -1,6 +1,6 @@
 # PeersPlus Usage Guide
 
-PeersPlus is a lightweight BitTorrent learning client with a simple UI, tracker downloading, direct LAN downloading, and minimal LAN seeding for controlled tests.
+PeersPlus is a lightweight BitTorrent learning client with a simple UI, tracker downloading, direct LAN downloading, minimal LAN seeding, and a "send any file over LAN" mode.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ cd D:\Torrent\PeersPlus
 Expected result:
 
 ```text
-Ran 53 tests
+Ran 54 tests
 
 OK
 ```
@@ -43,16 +43,60 @@ cd D:\Torrent\PeersPlus
 Or double-click:
 
 ```text
-D:\Torrent\PeersPlus\run_ui.bat
+run_ui.bat
 ```
 
-The UI has three modes:
+The UI has four modes. Only the fields relevant to the selected mode are shown.
 
-1. **Download from tracker**: uses the HTTP/HTTPS tracker inside the torrent file.
-2. **Download from LAN peer**: connects directly to a PeersPlus seeder using `IP:port`.
-3. **Seed on LAN**: serves a completed file to another PeersPlus downloader.
+### 1. Download from tracker
+
+Fields: **Torrent file**, **Output folder**.
+
+Downloads a torrent using the HTTP/HTTPS tracker inside the `.torrent` file.
+
+### 2. Download from LAN peer
+
+Fields: **Torrent file**, **Output folder**, **LAN peer**.
+
+Connects directly to a PeersPlus seeder on your network. Enter the seeder address as `IP:port`, for example `192.168.1.10:6889`.
+
+### 3. Seed on LAN
+
+Fields: **Torrent file**, **File to seed**, **Seed bind**.
+
+Serves a completed file to other PeersPlus peers. You need a `.torrent` that matches the file.
+
+### 4. Send any file on LAN (auto-create torrent)
+
+Fields: **File to send**, **Seed bind**.
+
+Lets you transfer any single file over LAN without a pre-existing `.torrent`. PeersPlus auto-generates a `.torrent` for the selected file and starts seeding immediately.
+
+The log shows the path of the generated `.torrent`. Copy that file to the downloader machine so it can connect.
 
 The UI shows progress percentage, speed, downloaded pieces, connected peers, and live logs.
+
+## Send Any File Over LAN
+
+### Sender (Computer A)
+
+1. Open the UI.
+2. Select **Send any file on LAN (auto-create torrent)**.
+3. Browse to any file, for example `D:\Movies\vacation.mp4`.
+4. Click **Start**.
+5. PeersPlus creates `vacation.mp4.torrent` and starts seeding.
+6. Copy the generated `.torrent` file to the receiver.
+
+### Receiver (Computer B)
+
+1. Open the UI.
+2. Select **Download from LAN peer**.
+3. Browse to the `.torrent` file copied from the sender.
+4. Choose an output folder.
+5. Enter the sender address, for example `192.168.1.10:6889`.
+6. Click **Start**.
+
+This works for any single file: videos, images, documents, archives, etc.
 
 ## Tracker Download
 
@@ -86,12 +130,28 @@ Replace `COMPUTER_A_IP` with the LAN IP of the seeding computer, for example `19
 
 Allow Python through Windows Firewall on private networks if prompted.
 
+## Create A Torrent For Any File
+
+You can also create a `.torrent` manually from the CLI:
+
+```powershell
+cd D:\Torrent\PeersPlus
+& ".venv\Scripts\python.exe" peersplus.py -v --create-torrent "D:\Movies\vacation.mp4" --output-torrent "vacation.mp4.torrent"
+```
+
+Then seed it:
+
+```powershell
+& ".venv\Scripts\python.exe" peersplus.py -v --seed --file "D:\Movies\vacation.mp4" --host 0.0.0.0 --port 6889 "vacation.mp4.torrent"
+```
+
 ## Supported Features
 
 - Single-file torrent downloads.
 - HTTP and HTTPS trackers.
 - Direct LAN peer downloads.
 - Minimal LAN seeding for tests.
+- Send any file over LAN with auto-created torrents.
 - Progress bar, speed, pieces, peer count, and logs in the UI.
 
 ## Limitations

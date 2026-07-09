@@ -23,6 +23,7 @@ from concurrent.futures import CancelledError
 from pieces.torrent import Torrent
 from pieces.client import TorrentClient
 from pieces.seeder import TorrentSeeder
+from pieces.torrent_builder import create_torrent_file
 
 
 def _parse_peer(value):
@@ -32,7 +33,7 @@ def _parse_peer(value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('torrent',
+    parser.add_argument('torrent', nargs='?',
                         help='the .torrent to download')
     parser.add_argument('-v', '--verbose', action='store_true',
                         help='enable verbose output')
@@ -46,9 +47,24 @@ def main():
                         help='TCP port to use')
     parser.add_argument('--peer', action='append', default=[],
                         help='direct peer for LAN download, e.g. 192.168.1.5:6889')
+    parser.add_argument('--create-torrent',
+                        help='create a single-file .torrent for the given file')
+    parser.add_argument('--output-torrent',
+                        help='where to write the generated .torrent')
 
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
+
+    if args.create_torrent:
+        output = args.output_torrent
+        if not output:
+            output = args.create_torrent + '.torrent'
+        create_torrent_file(args.create_torrent, output)
+        logging.info('Created torrent: %s', output)
+        return
+
+    if not args.torrent:
+        parser.error('torrent is required unless --create-torrent is used')
 
     loop = asyncio.get_event_loop()
     torrent = Torrent(args.torrent)
