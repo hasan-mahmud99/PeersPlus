@@ -267,6 +267,19 @@ class PeerStreamIterator:
         # it and return the message. Until then keep reading from stream
         while True:
             try:
+                # A previous read may have pulled in more than one message in
+                # a single chunk (e.g. BitField immediately followed by
+                # Unchoke arriving in the same TCP segment). Only one message
+                # is returned per call, so try to drain an already-complete
+                # message out of the existing buffer BEFORE blocking on a new
+                # socket read - otherwise the leftover message sits unparsed
+                # in self.buffer while we wait forever for more bytes that
+                # may never come.
+                if self.buffer:
+                    message = self.parse()
+                    if message:
+                        return message
+
                 data = await self.reader.read(PeerStreamIterator.CHUNK_SIZE)
                 if data:
                     self.buffer += data
