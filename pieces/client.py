@@ -272,6 +272,12 @@ class PieceManager:
         self.missing_pieces = self._initiate_pieces()
         self.total_pieces = len(torrent.pieces)
         self.fd = os.open(self.torrent.output_file,  os.O_RDWR | os.O_CREAT)
+        # Ensure the file is exactly the expected size. If a previous
+        # failed/interrupted download left a differently-sized file at this
+        # path, leftover trailing bytes would otherwise remain past
+        # total_size and make the output look corrupt even though every
+        # piece we write hash-verifies correctly.
+        os.ftruncate(self.fd, self.torrent.total_size)
 
     def _initiate_pieces(self) -> [Piece]:
         """
@@ -294,6 +300,11 @@ class PieceManager:
                           for offset in range(std_piece_blocks)]
             else:
                 last_length = torrent.total_size % torrent.piece_length
+                if last_length == 0:
+                    # total_size divides evenly by piece_length, so the
+                    # final piece is a full, standard-size piece - not an
+                    # empty one.
+                    last_length = torrent.piece_length
                 num_blocks = math.ceil(last_length / REQUEST_SIZE)
                 blocks = [Block(index, offset * REQUEST_SIZE, REQUEST_SIZE)
                           for offset in range(num_blocks)]
@@ -380,11 +391,16 @@ class PieceManager:
         if peer_id not in self.peers:
             return None
 
+        # Nothing left to request once the torrent is fully downloaded.
+        if self.complete:
+            return None
+
         block = self._expired_requests(peer_id)
         if not block:
             block = self._next_ongoing(peer_id)
             if not block:
-                block = self._get_rarest_piece(peer_id).next_request()
+                piece = self._get_rarest_piece(peer_id)
+                block = piece.next_request() if piece else None
         return block
 
     def block_received(self, peer_id, piece_index, block_offset, data):
@@ -482,6 +498,11 @@ class PieceManager:
             for p in self.peers:
                 if self.peers[p][piece.index]:
                     piece_count[piece] += 1
+
+        if not piece_count:
+            # No missing piece is offered by this peer (e.g. the torrent is
+            # already complete, or this peer has nothing we still need).
+            return None
 
         rarest_piece = min(piece_count, key=lambda p: piece_count[p])
         self.missing_pieces.remove(rarest_piece)
